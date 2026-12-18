@@ -1095,6 +1095,30 @@ h3 {
   }
 }
 
+.clash-group-box {
+  background: #f9efea;
+  border: 1.5px solid rgba(196, 62, 47, 0.3);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-top: 10px;
+}
+
+.clash-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--crimson);
+  letter-spacing: 0.02em;
+  margin-bottom: 10px;
+}
+
+.clash-group-box .easel-grid {
+  margin: 0;
+}
+
 /* ================= MOBILE ERGONOMICS (<= 780px) ================= */
 @media (max-width: 780px) {
   .topbar {
@@ -1114,6 +1138,14 @@ h3 {
   .home-grid,
   .lobby-grid {
     grid-template-columns: 1fr;
+  }
+
+  .home-grid.join-first .home-intro {
+    order: 2;
+  }
+
+  .home-grid.join-first .home-join-card {
+    order: 1;
   }
 
   .guess-actions {

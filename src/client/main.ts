@@ -550,8 +550,8 @@ function renderHome(): string {
   const hasPrefilledRoom = state.joinCodeDraft.length >= 4;
   return `
     <main class="stage">
-      <div class="home-grid">
-        <section>
+      <div class="home-grid ${hasPrefilledRoom ? 'join-first' : ''}">
+        <section class="home-intro">
           <span class="eyebrow">✦ Cozy Tabletop Co-op Party Game</span>
           <h1 class="hero-title" style="margin-top:8px;">One mystery word.<br />Matching clues vanish.</h1>
           <p class="hero-sub">
@@ -603,7 +603,7 @@ function renderHome(): string {
           </div>
         </section>
 
-        <section class="paper-card" aria-label="Join an existing room">
+        <section class="paper-card home-join-card" aria-label="Join an existing room">
           <span class="eyebrow eyebrow-dark">Join a Table</span>
           <h2 style="font-size:1.55rem; margin-top:4px;">
             ${hasPrefilledRoom ? `Jump into Room ${escapeHtml(state.joinCodeDraft)}` : 'Enter Room Code'}
@@ -869,23 +869,26 @@ function renderLobby(snap: ClientSnapshot): string {
 
           ${
             !snap.isTv
-              ? `<form data-form="custom-word" class="paper-card-warm">
-                   <label class="field-label" for="custom-word-input">Slip an Inside-Joke Word into the Deck (Optional · ${snap.customWordsCount} in bowl)</label>
-                   <div style="display:flex; gap:8px;">
-                     <input
-                       id="custom-word-input"
-                       data-field-id="custom-word-input"
-                       class="text-input"
-                       style="min-height:42px; padding:8px 12px; font-size:0.95rem;"
-                       type="text"
-                       maxlength="24"
-                       placeholder="e.g. Disco, Waffle..."
-                       autocomplete="off"
-                       value="${escapeHtml(state.customWordDraft)}"
-                     />
-                     <button type="submit" class="btn btn-secondary btn-sm">Toss In</button>
-                   </div>
-                 </form>`
+              ? `<details class="details-drawer" style="margin-top:0; border-top:none; padding-top:0;">
+                   <summary>Secret Word Bowl — slip an inside joke into the deck (${snap.customWordsCount} added)</summary>
+                   <form data-form="custom-word" class="paper-card-warm" style="margin-top:10px;">
+                     <label class="field-label" for="custom-word-input">Optional custom mystery word (hidden until drawn)</label>
+                     <div style="display:flex; gap:8px;">
+                       <input
+                         id="custom-word-input"
+                         data-field-id="custom-word-input"
+                         class="text-input"
+                         style="min-height:42px; padding:8px 12px; font-size:0.95rem;"
+                         type="text"
+                         maxlength="24"
+                         placeholder="e.g. Disco, Waffle..."
+                         autocomplete="off"
+                         value="${escapeHtml(state.customWordDraft)}"
+                       />
+                       <button type="submit" class="btn btn-secondary btn-sm">Toss In</button>
+                     </div>
+                   </form>
+                 </details>`
               : ''
           }
 
@@ -1381,7 +1384,18 @@ function renderResolutionPhase(snap: ClientSnapshot): string {
   }
 
   const surviving = snap.allCluesRevealed.filter((c) => c.status === 'valid');
-  const erased = snap.allCluesRevealed.filter((c) => c.status !== 'valid');
+  const clashed = snap.allCluesRevealed.filter((c) => c.status === 'clash');
+  const invalid = snap.allCluesRevealed.filter((c) => c.status === 'invalid');
+
+  // Group clashed clues by match key so multiple pairs scan effortlessly
+  const clashGroupsMap = new Map<string, ClueEntryPublic[]>();
+  for (const c of clashed) {
+    const key = (c.clashGroupKey || c.text.trim().toLowerCase()).toUpperCase();
+    const list = clashGroupsMap.get(key) ?? [];
+    list.push(c);
+    clashGroupsMap.set(key, list);
+  }
+  const clashGroups = Array.from(clashGroupsMap.entries());
 
   return `
     <section class="paper-card">
@@ -1396,12 +1410,38 @@ function renderResolutionPhase(snap: ClientSnapshot): string {
       </div>
 
       ${
-        erased.length > 0
+        clashGroups.length > 0 || invalid.length > 0
           ? `<div style="margin-top:16px;">
-               <span class="eyebrow" style="color:var(--crimson);">The Punchline · Clashed &amp; Erased Clues (${erased.length})</span>
-               <div class="easel-grid">
-                 ${erased.map((c) => renderEaselCard(c, true)).join('')}
-               </div>
+               <span class="eyebrow" style="color:var(--crimson);">The Punchline · Clashed &amp; Erased Clues (${clashed.length + invalid.length})</span>
+               ${clashGroups
+                 .map(([groupKey, items]) => {
+                   const labelWord = items[0]?.text?.toUpperCase() || groupKey;
+                   return `
+                     <div class="clash-group-box">
+                       <div class="clash-group-header">
+                         <span>✕ Matched: “${escapeHtml(labelWord)}” ×${items.length}</span>
+                         <span>Erased</span>
+                       </div>
+                       <div class="easel-grid">
+                         ${items.map((c) => renderEaselCard(c, true)).join('')}
+                       </div>
+                     </div>
+                   `;
+                 })
+                 .join('')}
+               ${
+                 invalid.length > 0
+                   ? `<div class="clash-group-box">
+                        <div class="clash-group-header">
+                          <span>Invalid Clues ×${invalid.length}</span>
+                          <span>Removed</span>
+                        </div>
+                        <div class="easel-grid">
+                          ${invalid.map((c) => renderEaselCard(c, true)).join('')}
+                        </div>
+                      </div>`
+                   : ''
+               }
              </div>`
           : ''
       }
